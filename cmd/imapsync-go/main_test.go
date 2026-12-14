@@ -514,8 +514,13 @@ func Test_execute_When_RootHelpIsShown_Then_VersionSectionHoldsTheOfflineBuildSt
 }
 
 // Not parallel: runCLI replaces the urfave/cli globals OsExiter and ErrWriter.
-// The text comes from urfave/cli, so the test pins the shape and not the words.
-func Test_execute_When_HelpFlagNamesNoCommand_Then_PrintsOneErrorLineAndExits1(t *testing.T) {
+// urfave/cli handles the help flag before the root action, and ignores each word that names no command.
+func Test_execute_When_HelpFlagMeetsAWordThatNamesNoCommand_Then_ShowsTheRootHelpAndExits0(t *testing.T) {
+	code, rootHelp, stderr := runCLI(t, "--help")
+	if code != 0 || stderr != "" || rootHelp == "" {
+		t.Fatalf("root help: exit code = %d, stderr = %q, stdout = %q, want 0, empty and some help", code, stderr, rootHelp)
+	}
+
 	tests := []struct {
 		name string
 		args []string
@@ -523,19 +528,21 @@ func Test_execute_When_HelpFlagNamesNoCommand_Then_PrintsOneErrorLineAndExits1(t
 		{name: "long help flag before the word", args: []string{"--help", "x"}},
 		{name: "long help flag after the word", args: []string{"x", "--help"}},
 		{name: "short help flag before the word", args: []string{"-h", "x"}},
+		{name: "help with the help flag", args: []string{"help", "--help"}},
+		{name: "help for a command with the help flag", args: []string{"help", "sync", "--help"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			code, stdout, stderr := runCLI(t, tt.args...)
 
-			if code != 1 {
-				t.Errorf("exit code = %d, want 1", code)
+			if code != 0 {
+				t.Errorf("exit code = %d, want 0", code)
 			}
-			if stdout != "" {
-				t.Errorf("stdout = %q, want empty", stdout)
+			if stderr != "" {
+				t.Errorf("stderr = %q, want empty", stderr)
 			}
-			if !isOneLine(stderr) || !strings.HasPrefix(stderr, "Error: ") || !strings.Contains(stderr, "x") {
-				t.Errorf("stderr = %q, want one line that starts with \"Error: \" and names x", stderr)
+			if stdout != rootHelp {
+				t.Errorf("stdout = %q, want the root help %q", stdout, rootHelp)
 			}
 		})
 	}
@@ -1083,43 +1090,6 @@ func Test_execute_When_OptionIsWrong_Then_PrintsUsageThenOneErrorLineAndExits1(t
 			}
 			if want := reason + "\n"; last != want {
 				t.Errorf("Error line = %q, want %q", last, want)
-			}
-		})
-	}
-}
-
-// Not parallel: runCLI replaces the urfave/cli globals OsExiter and ErrWriter.
-func Test_execute_When_HelpFormIsRefused_Then_PrintsOneErrorLineAndExits1(t *testing.T) {
-	tests := []struct {
-		name string
-		want string
-		args []string
-	}{
-		{
-			name: "help with the help flag",
-			args: []string{"help", "--help"},
-		},
-		{
-			name: "help for a command with the help flag",
-			args: []string{"help", "sync", "--help"},
-			want: `Error: unexpected argument "--help", run "imapsync-go --help" for usage` + "\n",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			code, stdout, stderr := runCLI(t, tt.args...)
-
-			if code != 1 {
-				t.Errorf("exit code = %d, want 1", code)
-			}
-			if stdout != "" {
-				t.Errorf("stdout = %q, want empty", stdout)
-			}
-			if !isOneLine(stderr) || !strings.HasPrefix(stderr, "Error: ") {
-				t.Errorf("stderr = %q, want one line that starts with \"Error: \"", stderr)
-			}
-			if tt.want != "" && stderr != tt.want {
-				t.Errorf("stderr = %q, want %q", stderr, tt.want)
 			}
 		})
 	}
