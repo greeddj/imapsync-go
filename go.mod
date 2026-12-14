@@ -1,6 +1,6 @@
 module github.com/greeddj/imapsync-go
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/emersion/go-imap v1.2.1
